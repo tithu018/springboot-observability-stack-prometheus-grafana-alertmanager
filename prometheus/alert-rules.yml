@@ -1,0 +1,117 @@
+groups:
+  - name: application-alerts
+    rules:
+
+      - alert: ApplicationDown
+        expr: up{job="spring-boot"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spring Boot application is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for 30 seconds."
+
+      - alert: HighErrorRate
+        expr: |
+          100 *
+          (
+            sum(rate(http_server_requests_seconds_count{
+              job="spring-boot",
+              uri=~"/api/orders.*",
+              status=~"5.."
+            }[1m])) or vector(0)
+          )
+          /
+          sum(rate(http_server_requests_seconds_count{
+            job="spring-boot",
+            uri=~"/api/orders.*"
+          }[1m])) > 10
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP error rate"
+          description: "HTTP 5xx error rate is {{ printf \"%.2f\" $value }}%."
+
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(http_server_requests_seconds_bucket{
+                job="spring-boot",
+                uri=~"/api/orders.*"
+              }[1m])
+            )
+          ) > 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "High application latency"
+          description: "P95 response time is {{ printf \"%.2f\" $value }} seconds."
+
+  - name: infrastructure-alerts
+    rules:
+
+      - alert: NodeExporterDown
+        expr: up{job="node-exporter"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node Exporter is down"
+          description: "Cannot scrape {{ $labels.instance }}."
+
+      - alert: HighCPUUsage
+        expr: |
+          100 * (
+            1 - avg by (instance) (
+              rate(node_cpu_seconds_total{
+                job="node-exporter",
+                mode="idle"
+              }[1m])
+            )
+          ) > 80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is {{ printf \"%.2f\" $value }}%."
+
+      - alert: HighMemoryUsage
+        expr: |
+          100 * (
+            1 -
+            node_memory_MemAvailable_bytes{job="node-exporter"}
+            /
+            node_memory_MemTotal_bytes{job="node-exporter"}
+          ) > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is {{ printf \"%.2f\" $value }}%."
+
+      - alert: HighDiskUsage
+        expr: |
+          100 * (
+            1 -
+            node_filesystem_avail_bytes{
+              job="node-exporter",
+              mountpoint="/"
+            }
+            /
+            node_filesystem_size_bytes{
+              job="node-exporter",
+              mountpoint="/"
+            }
+          ) > 90
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk usage"
+          description: "Disk usage is {{ printf \"%.2f\" $value }}%."

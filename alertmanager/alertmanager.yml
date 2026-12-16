@@ -1,0 +1,21 @@
+global:
+  resolve_timeout: 5m
+
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'titithursan2002@gmail.com'
+  smtp_auth_username: 'titithursan2002@gmail.com'
+  smtp_auth_password_file: '/run/secrets/gmail_app_password'
+  smtp_require_tls: true
+
+route:
+  receiver: 'gmail-receiver'
+  group_by: ['alertname']
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 5m
+
+receivers:
+  - name: 'gmail-receiver'
+    email_configs:
+      - to: 'titithursan2002@gmail.com'
+        send_resolved: true
